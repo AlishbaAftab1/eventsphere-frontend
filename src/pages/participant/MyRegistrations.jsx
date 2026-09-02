@@ -7,6 +7,8 @@ import {
   XCircle,
   LoaderCircle,
   ArrowLeft,
+  QrCode,
+  ArrowRight,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -21,10 +23,6 @@ const MyRegistrations = () => {
     try {
       setLoading(true);
 
-      /*
-       * Use the registration endpoint already created
-       * in the backend.
-       */
       const response = await api.get("/registrations/my");
 
       if (response.data.success) {
@@ -89,7 +87,8 @@ const MyRegistrations = () => {
     <div className="dashboard-page">
       <div className="container py-5">
 
-        <div className="d-flex justify-content-between align-items-center mb-4">
+        {/* Header */}
+        <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
           <div>
             <p className="text-muted mb-1">
               Participant Area
@@ -113,6 +112,7 @@ const MyRegistrations = () => {
           </Link>
         </div>
 
+        {/* Empty State */}
         {registrations.length === 0 ? (
           <div className="card border-0 shadow-sm rounded-4">
             <div className="card-body text-center py-5">
@@ -145,6 +145,9 @@ const MyRegistrations = () => {
             {registrations.map((registration) => {
               const event = registration.event;
 
+              const isConfirmed =
+                registration.status === "confirmed";
+
               return (
                 <div
                   className="col-md-6 col-lg-4"
@@ -152,7 +155,8 @@ const MyRegistrations = () => {
                 >
                   <div className="card h-100 border-0 shadow-sm rounded-4 overflow-hidden">
 
-                    {event?.bannerImage && (
+                    {/* Event Image */}
+                    {event?.bannerImage ? (
                       <img
                         src={event.bannerImage}
                         alt={event.title}
@@ -162,11 +166,25 @@ const MyRegistrations = () => {
                           objectFit: "cover",
                         }}
                       />
+                    ) : (
+                      <div
+                        className="d-flex align-items-center justify-content-center bg-light"
+                        style={{
+                          height: "180px",
+                        }}
+                      >
+                        <CalendarDays
+                          size={50}
+                          className="text-muted"
+                        />
+                      </div>
                     )}
 
                     <div className="card-body p-4">
 
+                      {/* Title + Status */}
                       <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+
                         <h5 className="fw-bold mb-0">
                           {event?.title || "Event"}
                         </h5>
@@ -174,14 +192,17 @@ const MyRegistrations = () => {
                         {getStatusBadge(
                           registration.status
                         )}
+
                       </div>
 
+                      {/* Category */}
                       {event?.category && (
                         <span className="badge bg-dark mb-3">
                           {event.category}
                         </span>
                       )}
 
+                      {/* Event Information */}
                       <div className="text-muted small">
 
                         {event?.venue && (
@@ -190,6 +211,7 @@ const MyRegistrations = () => {
                               size={15}
                               className="me-2"
                             />
+
                             {event.venue}
                           </div>
                         )}
@@ -225,6 +247,7 @@ const MyRegistrations = () => {
 
                       </div>
 
+                      {/* Registration Date */}
                       <div className="mt-3 pt-3 border-top">
                         <small className="text-muted">
                           Registered on{" "}
@@ -235,6 +258,52 @@ const MyRegistrations = () => {
                             : "N/A"}
                         </small>
                       </div>
+
+                      {/* Actions */}
+                      <div className="mt-3 d-flex gap-2 flex-wrap">
+
+                        {/* View Event */}
+                        {event?._id && (
+                          <Link
+                            to={`/events/${event._id}`}
+                            className="btn btn-outline-dark btn-sm"
+                          >
+                            View Event
+                            <ArrowRight
+                              size={15}
+                              className="ms-1"
+                            />
+                          </Link>
+                        )}
+
+                        {/* Check-In */}
+                        {isConfirmed && event?._id && (
+                          <Link
+                            to={`/participant/events/${event._id}/check-in`}
+                            className="btn btn-dark btn-sm"
+                          >
+                            <QrCode
+                              size={15}
+                              className="me-1"
+                            />
+                            Check-In Code
+                          </Link>
+                        )}
+
+                      </div>
+
+                      {/* Check-In Information */}
+                      {isConfirmed && (
+                        <div className="alert alert-light border mt-3 mb-0 py-2 small">
+                          <QrCode
+                            size={15}
+                            className="me-1"
+                          />
+
+                          Generate your check-in code before
+                          attending the event.
+                        </div>
+                      )}
 
                     </div>
                   </div>

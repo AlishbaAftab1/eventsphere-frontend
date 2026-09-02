@@ -31,6 +31,7 @@ const OrganizerDashboard = () => {
 
         <div className="row g-4">
 
+          {/* My Events */}
           <div className="col-md-6 col-lg-3">
             <Link
               to="/organizer/events"
@@ -54,6 +55,7 @@ const OrganizerDashboard = () => {
             </Link>
           </div>
 
+          {/* Create Event */}
           <div className="col-md-6 col-lg-3">
             <Link
               to="/organizer/events/create"
@@ -77,9 +79,10 @@ const OrganizerDashboard = () => {
             </Link>
           </div>
 
+          {/* Attendance */}
           <div className="col-md-6 col-lg-3">
             <Link
-              to="/organizer/attendance"
+              to="/organizer/events"
               className="text-decoration-none"
             >
               <div className="card h-100 border-0 shadow-sm rounded-4 p-4 dashboard-card">
@@ -90,19 +93,20 @@ const OrganizerDashboard = () => {
                 </h5>
 
                 <p className="text-muted">
-                  Monitor event participation.
+                  Select an event to monitor participant attendance.
                 </p>
 
                 <span className="fw-semibold">
-                  View Attendance <ArrowRight size={16} />
+                  Manage Attendance <ArrowRight size={16} />
                 </span>
               </div>
             </Link>
           </div>
 
+          {/* Certificates */}
           <div className="col-md-6 col-lg-3">
             <Link
-              to="/organizer/certificates"
+              to="/organizer/events"
               className="text-decoration-none"
             >
               <div className="card h-100 border-0 shadow-sm rounded-4 p-4 dashboard-card">
@@ -113,7 +117,7 @@ const OrganizerDashboard = () => {
                 </h5>
 
                 <p className="text-muted">
-                  Issue participation certificates.
+                  Select an event to issue participation certificates.
                 </p>
 
                 <span className="fw-semibold">

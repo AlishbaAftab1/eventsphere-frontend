@@ -22,6 +22,7 @@ import Notifications from "./pages/participant/Notifications";
 import Certificates from "./pages/participant/Certificates";
 import Profile from "./pages/participant/Profile";
 import MyFeedback from "./pages/participant/MyFeedback";
+import CheckIn from "./pages/participant/CheckIn";
 
 import MyEvents from "./pages/organizer/MyEvents";
 import CreateEvent from "./pages/organizer/CreateEvent";
@@ -88,6 +89,15 @@ const App = () => {
         <Route
           path="/participant/feedback"
           element={<MyFeedback />}
+        />
+
+        <Route
+          path="/participant/events/:id/check-in"
+          element={
+            <ProtectedRoute roles={["participant"]}>
+              <CheckIn />
+            </ProtectedRoute>
+          }
         />
         {/* Organizer */}
         <Route

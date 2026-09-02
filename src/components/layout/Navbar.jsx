@@ -20,6 +20,7 @@ import { toast } from "react-toastify";
 
 import ThemeToggle from "../common/ThemeToggle";
 import useAuth from "../../hooks/useAuth";
+import api from "../../services/api";
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -48,6 +49,76 @@ const Navbar = () => {
     }
 
     return "/participant/dashboard";
+  };
+
+  /*
+   * Organizer Attendance / Certificates
+   *
+   * These pages require an event ID.
+   * Navbar links don't have an event ID, so we first get
+   * the organizer's events and open the first suitable event.
+   */
+  const handleOrganizerEventNavigation = async (type) => {
+    try {
+      closeMenu();
+
+      const response = await api.get("/events/organizer/my-events");
+
+      if (!response.data?.success) {
+        toast.error("Unable to load your events.");
+        return;
+      }
+
+      const events = response.data.events || [];
+
+      if (events.length === 0) {
+        toast.info(
+          type === "attendance"
+            ? "Please create an event first to manage attendance."
+            : "Please create an event first to manage certificates."
+        );
+
+        navigate("/organizer/events");
+        return;
+      }
+
+      /*
+       * Prefer approved/published events.
+       * If none exists, use the first event.
+       */
+      const suitableEvent =
+        events.find(
+          (event) =>
+            event.status === "approved" ||
+            event.status === "published"
+        ) || events[0];
+
+      if (!suitableEvent?._id) {
+        toast.error("Unable to find a valid event.");
+        navigate("/organizer/events");
+        return;
+      }
+
+      if (type === "attendance") {
+        navigate(
+          `/organizer/events/${suitableEvent._id}/attendance`
+        );
+      } else {
+        navigate(
+          `/organizer/events/${suitableEvent._id}/certificates`
+        );
+      }
+    } catch (error) {
+      console.error(
+        "Organizer event navigation error:",
+        error
+      );
+
+      toast.error(
+        error.response?.data?.message ||
+          "Failed to load your events."
+      );
+    }
   };
 
   return (
@@ -85,8 +156,9 @@ const Navbar = () => {
 
         {/* NAVIGATION */}
         <nav
-          className={`navbar-links ${menuOpen ? "navbar-links-open" : ""
-            }`}
+          className={`navbar-links ${
+            menuOpen ? "navbar-links-open" : ""
+          }`}
         >
 
           {/* PUBLIC LINKS */}
@@ -143,6 +215,7 @@ const Navbar = () => {
                     <Award size={16} />
                     Certificates
                   </NavLink>
+
                   <NavLink
                     to="/participant/profile"
                     onClick={closeMenu}
@@ -180,22 +253,33 @@ const Navbar = () => {
                     Create Event
                   </NavLink>
 
-                  <NavLink
-                    to="/organizer/attendance"
-                    onClick={closeMenu}
+                  {/* ORGANIZER ATTENDANCE */}
+                  <button
+                    type="button"
+                    className="nav-link"
+                    onClick={() =>
+                      handleOrganizerEventNavigation(
+                        "attendance"
+                      )
+                    }
                   >
                     <Users size={16} />
                     Attendance
-                  </NavLink>
+                  </button>
 
-                  <NavLink
-                    to="/organizer/certificates"
-                    onClick={closeMenu}
+                  {/* ORGANIZER CERTIFICATES */}
+                  <button
+                    type="button"
+                    className="nav-link"
+                    onClick={() =>
+                      handleOrganizerEventNavigation(
+                        "certificates"
+                      )
+                    }
                   >
                     <Award size={16} />
                     Certificates
-                  </NavLink>
-
+                  </button>
                 </>
               )}
 
@@ -289,6 +373,7 @@ const Navbar = () => {
                     {user.fullName || user.username}
                   </span>
                 </Link>
+
                 <button
                   type="button"
                   className="nav-logout"

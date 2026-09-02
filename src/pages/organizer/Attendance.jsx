@@ -1,447 +1,421 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import {
-  ArrowLeft,
-  CheckCircle,
-  Users,
-  UserCheck,
-  UserX,
-  Loader2,
-  RefreshCw,
+    ArrowLeft,
+    CheckCircle2,
+    Users,
+    UserCheck,
+    UserX,
+    Percent,
+    Loader2,
+    ScanLine,
 } from "lucide-react";
 import { toast } from "react-toastify";
 
-import api from "../../services/api";
+import attendanceService from "../../services/attendanceService";
 
 const Attendance = () => {
-  const { eventId } = useParams();
+    const { id: eventId } = useParams();
 
-  const [attendance, setAttendance] = useState([]);
-  const [summary, setSummary] = useState({
-    total: 0,
-    present: 0,
-    absent: 0,
-    attendancePercentage: 0,
-  });
-
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const fetchAttendance = async (showRefresh = false) => {
-    if (!eventId) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      if (showRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-
-      /*
-       * IMPORTANT:
-       * Backend route is:
-       * GET /attendance/event/:eventId
-       *
-       * NOT:
-       * GET /attendance/event/:eventId/report
-       */
-      const response = await api.get(
-        `/attendance/event/${eventId}`
-      );
-
-      if (response.data.success) {
-        const records = response.data.attendance || [];
-
-        setAttendance(records);
-
-        /*
-         * Use backend summary if available.
-         * Otherwise calculate it from attendance records.
-         */
-        if (response.data.summary) {
-          setSummary({
-            total: response.data.summary.total || 0,
-            present: response.data.summary.present || 0,
-            absent: response.data.summary.absent || 0,
-            attendancePercentage:
-              response.data.summary.attendancePercentage || 0,
-          });
-        } else {
-          const total = records.length;
-
-          const present = records.filter(
-            (record) =>
-              record.attended === true ||
-              record.status === "present"
-          ).length;
-
-          const absent = Math.max(total - present, 0);
-
-          const percentage =
-            total > 0
-              ? Math.round((present / total) * 100)
-              : 0;
-
-          setSummary({
-            total,
-            present,
-            absent,
-            attendancePercentage: percentage,
-          });
-        }
-      }
-    } catch (error) {
-      console.error(
-        "ATTENDANCE FETCH ERROR:",
-        error
-      );
-
-      toast.error(
-        error.response?.data?.message ||
-          "Failed to load attendance."
-      );
-
-      setAttendance([]);
-
-      setSummary({
+    const [attendance, setAttendance] = useState([]);
+    const [summary, setSummary] = useState({
         total: 0,
         present: 0,
         absent: 0,
         attendancePercentage: 0,
-      });
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+    });
 
-  useEffect(() => {
-    fetchAttendance();
-  }, [eventId]);
+    const [checkInCode, setCheckInCode] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [marking, setMarking] = useState(false);
 
-  if (loading) {
-    return (
-      <div className="container py-5">
-        <div className="text-center py-5">
-          <Loader2
-            size={42}
-            className="spin-animation"
-          />
+    const fetchAttendance = async () => {
+        try {
+            setLoading(true);
 
-          <h5 className="mt-3 fw-semibold">
-            Loading attendance...
-          </h5>
+            const response =
+                await attendanceService.getEventAttendance(eventId);
 
-          <p className="text-muted mb-0">
-            Please wait while we load the attendance report.
-          </p>
-        </div>
-      </div>
-    );
-  }
+            if (response.success) {
+                setAttendance(response.attendance || []);
 
-  return (
-    <div className="container py-5">
-
-      {/* HEADER */}
-      <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
-
-        <div>
-          <Link
-            to="/organizer/events"
-            className="btn btn-outline-secondary btn-sm mb-3"
-          >
-            <ArrowLeft
-              size={16}
-              className="me-2"
-            />
-            Back to My Events
-          </Link>
-
-          <h1 className="fw-bold mb-1">
-            Attendance Management
-          </h1>
-
-          <p className="text-muted mb-0">
-            Monitor participant attendance and check-in records.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          className="btn btn-dark d-flex align-items-center gap-2"
-          onClick={() => fetchAttendance(true)}
-          disabled={refreshing}
-        >
-          <RefreshCw
-            size={17}
-            className={
-              refreshing
-                ? "spin-animation"
-                : ""
+                setSummary(
+                    response.summary || {
+                        total: 0,
+                        present: 0,
+                        absent: 0,
+                        attendancePercentage: 0,
+                    }
+                );
             }
-          />
+        } catch (error) {
+            toast.error(
+                error.response?.data?.message ||
+                "Failed to load attendance."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
 
-          {refreshing
-            ? "Refreshing..."
-            : "Refresh"}
-        </button>
-      </div>
+    useEffect(() => {
+        if (eventId) {
+            fetchAttendance();
+        }
+    }, [eventId]);
 
-      {/* SUMMARY CARDS */}
-      <div className="row g-4 mb-4">
+    const handleMarkAttendance = async (e) => {
+        e.preventDefault();
 
-        {/* Total */}
-        <div className="col-sm-6 col-xl-3">
-          <div className="card border-0 shadow-sm rounded-4 h-100">
-            <div className="card-body p-4">
+        const code = checkInCode.trim();
 
-              <Users
-                size={30}
-                className="mb-3"
-              />
+        if (!code) {
+            toast.warning("Please enter the participant check-in code.");
+            return;
+        }
 
-              <h2 className="fw-bold mb-1">
-                {summary.total}
-              </h2>
+        try {
+            setMarking(true);
 
-              <p className="text-muted mb-0">
-                Total Participants
-              </p>
+            const response =
+                await attendanceService.markAttendance(code);
 
-            </div>
-          </div>
-        </div>
+            if (response.success) {
+                toast.success(
+                    response.message ||
+                    "Attendance marked successfully."
+                );
 
-        {/* Present */}
-        <div className="col-sm-6 col-xl-3">
-          <div className="card border-0 shadow-sm rounded-4 h-100">
-            <div className="card-body p-4">
+                setCheckInCode("");
 
-              <UserCheck
-                size={30}
-                className="text-success mb-3"
-              />
+                await fetchAttendance();
+            }
+        } catch (error) {
+            toast.error(
+                error.response?.data?.message ||
+                "Failed to mark attendance."
+            );
+        } finally {
+            setMarking(false);
+        }
+    };
 
-              <h2 className="fw-bold text-success mb-1">
-                {summary.present}
-              </h2>
+    if (loading) {
+        return (
+            <div className="container py-5 text-center">
+                <Loader2
+                    size={42}
+                    className="spinner-border"
+                />
 
-              <p className="text-muted mb-0">
-                Present
-              </p>
-
-            </div>
-          </div>
-        </div>
-
-        {/* Absent */}
-        <div className="col-sm-6 col-xl-3">
-          <div className="card border-0 shadow-sm rounded-4 h-100">
-            <div className="card-body p-4">
-
-              <UserX
-                size={30}
-                className="text-danger mb-3"
-              />
-
-              <h2 className="fw-bold text-danger mb-1">
-                {summary.absent}
-              </h2>
-
-              <p className="text-muted mb-0">
-                Absent
-              </p>
-
-            </div>
-          </div>
-        </div>
-
-        {/* Percentage */}
-        <div className="col-sm-6 col-xl-3">
-          <div className="card border-0 shadow-sm rounded-4 h-100">
-            <div className="card-body p-4">
-
-              <CheckCircle
-                size={30}
-                className="mb-3"
-              />
-
-              <h2 className="fw-bold mb-1">
-                {summary.attendancePercentage}%
-              </h2>
-
-              <p className="text-muted mb-0">
-                Attendance Rate
-              </p>
-
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* ATTENDANCE REPORT */}
-      <div className="card border-0 shadow-sm rounded-4 overflow-hidden">
-
-        <div className="card-body p-0">
-
-          <div className="p-4 border-bottom">
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-
-              <div>
-                <h5 className="fw-bold mb-1">
-                  Attendance Report
-                </h5>
-
-                <p className="text-muted small mb-0">
-                  Participant attendance records for this event.
+                <p className="text-muted mt-3">
+                    Loading attendance...
                 </p>
-              </div>
-
-              <span className="badge bg-dark rounded-pill px-3 py-2">
-                {attendance.length} Records
-              </span>
-
             </div>
-          </div>
+        );
+    }
 
-          {attendance.length === 0 ? (
-            <div className="text-center py-5 px-3">
+    return (
+        <div className="container py-5">
+            {/* Header */}
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+                <div>
+                    <Link
+                        to="/organizer/events"
+                        className="btn btn-outline-secondary btn-sm mb-3"
+                    >
+                        <ArrowLeft size={16} className="me-1" />
+                        Back to My Events
+                    </Link>
 
-              <Users
-                size={50}
-                className="text-muted mb-3"
-              />
+                    <h1 className="fw-bold mb-1">
+                        Event Attendance
+                    </h1>
 
-              <h5 className="fw-semibold">
-                No attendance records
-              </h5>
-
-              <p className="text-muted mb-0">
-                No participant attendance has been recorded for this event yet.
-              </p>
-
+                    <p className="text-muted mb-0">
+                        Manage participant check-ins and attendance.
+                    </p>
+                </div>
             </div>
-          ) : (
-            <div className="table-responsive">
 
-              <table className="table table-hover align-middle mb-0">
+            {/* Mark Attendance */}
+            <div className="card border-0 shadow-sm rounded-4 mb-4">
+                <div className="card-body p-4">
+                    <div className="d-flex align-items-center gap-3 mb-3">
+                        <div
+                            className="d-flex align-items-center justify-content-center rounded-3 bg-dark text-white"
+                            style={{
+                                width: "48px",
+                                height: "48px",
+                            }}
+                        >
+                            <ScanLine size={24} />
+                        </div>
 
-                <thead className="table-light">
-                  <tr>
-                    <th className="px-4">
-                      Student
-                    </th>
+                        <div>
+                            <h4 className="fw-bold mb-1">
+                                Mark Attendance
+                            </h4>
 
-                    <th>
-                      Department
-                    </th>
+                            <p className="text-muted mb-0 small">
+                                Enter the participant's check-in code to
+                                mark them as present.
+                            </p>
+                        </div>
+                    </div>
 
-                    <th>
-                      Enrollment No.
-                    </th>
+                    <form
+                        onSubmit={handleMarkAttendance}
+                        className="row g-2"
+                    >
+                        <div className="col-md-9">
+                            <input
+                                type="text"
+                                className="form-control form-control-lg"
+                                placeholder="Enter participant check-in code"
+                                value={checkInCode}
+                                onChange={(e) =>
+                                    setCheckInCode(
+                                        e.target.value.toUpperCase()
+                                    )
+                                }
+                                disabled={marking}
+                            />
+                        </div>
 
-                    <th>
-                      Status
-                    </th>
+                        <div className="col-md-3">
+                            <button
+                                type="submit"
+                                className="btn btn-dark btn-lg w-100"
+                                disabled={marking}
+                            >
+                                {marking ? (
+                                    <>
+                                        <Loader2
+                                            size={18}
+                                            className="spinner-border me-2"
+                                        />
+                                        Marking...
+                                    </>
+                                ) : (
+                                    <>
+                                        <CheckCircle2
+                                            size={18}
+                                            className="me-2"
+                                        />
+                                        Mark Present
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    </form>
 
-                    <th>
-                      Checked In
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody>
-
-                  {attendance.map((record) => {
-
-                    const isPresent =
-                      record.attended === true ||
-                      record.status === "present";
-
-                    return (
-                      <tr key={record._id}>
-
-                        <td className="px-4">
-
-                          <div className="fw-semibold">
-                            {record.student?.fullName ||
-                              record.user?.fullName ||
-                              "Unknown Student"}
-                          </div>
-
-                          <div className="small text-muted">
-                            {record.student?.email ||
-                              record.user?.email ||
-                              "-"}
-                          </div>
-
-                        </td>
-
-                        <td>
-                          {record.student?.department ||
-                            record.user?.department ||
-                            "-"}
-                        </td>
-
-                        <td>
-                          {record.student?.enrollmentNo ||
-                            record.user?.enrollmentNo ||
-                            "-"}
-                        </td>
-
-                        <td>
-
-                          {isPresent ? (
-                            <span className="badge bg-success rounded-pill">
-                              <UserCheck
-                                size={13}
-                                className="me-1"
-                              />
-                              Present
-                            </span>
-                          ) : (
-                            <span className="badge bg-danger rounded-pill">
-                              <UserX
-                                size={13}
-                                className="me-1"
-                              />
-                              Absent
-                            </span>
-                          )}
-
-                        </td>
-
-                        <td>
-                          {record.checkedInAt
-                            ? new Date(
-                                record.checkedInAt
-                              ).toLocaleString()
-                            : "-"}
-                        </td>
-
-                      </tr>
-                    );
-                  })}
-
-                </tbody>
-
-              </table>
-
+                    <div className="alert alert-light border mt-3 mb-0 small">
+                        <strong>How it works:</strong> The participant
+                        generates their check-in code from their event
+                        check-in section. Enter that code here to mark
+                        them as present.
+                    </div>
+                </div>
             </div>
-          )}
 
+            {/* Summary */}
+            <div className="row g-4 mb-4">
+                <div className="col-md-6 col-lg-3">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body">
+                            <Users
+                                size={28}
+                                className="text-primary mb-3"
+                            />
+
+                            <h3 className="fw-bold">
+                                {summary.total}
+                            </h3>
+
+                            <p className="text-muted mb-0">
+                                Total Participants
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="col-md-6 col-lg-3">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body">
+                            <UserCheck
+                                size={28}
+                                className="text-success mb-3"
+                            />
+
+                            <h3 className="fw-bold">
+                                {summary.present}
+                            </h3>
+
+                            <p className="text-muted mb-0">
+                                Present
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="col-md-6 col-lg-3">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body">
+                            <UserX
+                                size={28}
+                                className="text-danger mb-3"
+                            />
+
+                            <h3 className="fw-bold">
+                                {summary.absent}
+                            </h3>
+
+                            <p className="text-muted mb-0">
+                                Absent
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="col-md-6 col-lg-3">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body">
+                            <Percent
+                                size={28}
+                                className="text-warning mb-3"
+                            />
+
+                            <h3 className="fw-bold">
+                                {summary.attendancePercentage}%
+                            </h3>
+
+                            <p className="text-muted mb-0">
+                                Attendance Rate
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Attendance Table */}
+            <div className="card border-0 shadow-sm rounded-4">
+                <div className="card-body p-0">
+                    <div className="p-4 border-bottom">
+                        <h4 className="fw-bold mb-1">
+                            Attendance Records
+                        </h4>
+
+                        <p className="text-muted mb-0">
+                            View all participants and their attendance
+                            status.
+                        </p>
+                    </div>
+
+                    {attendance.length === 0 ? (
+                        <div className="text-center py-5 px-3">
+                            <Users
+                                size={48}
+                                className="text-muted mb-3"
+                            />
+
+                            <h5>No attendance records yet</h5>
+
+                            <p className="text-muted mb-0">
+                                Attendance records will appear here when
+                                registered participants generate their
+                                check-in codes.
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="table-responsive">
+                            <table className="table table-hover align-middle mb-0">
+                                <thead className="table-light">
+                                    <tr>
+                                        <th className="px-4">Participant</th>
+                                        <th>Department</th>
+                                        <th>Enrollment No.</th>
+                                        <th>Status</th>
+                                        <th>Checked In At</th>
+                                        <th>Checked In By</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    {attendance.map((record) => {
+                                        const student =
+                                            record.student || {};
+
+                                        const checkedInBy =
+                                            record.checkedInBy || {};
+
+                                        return (
+                                            <tr key={record._id}>
+                                                <td className="px-4">
+                                                    <div>
+                                                        <div className="fw-semibold">
+                                                            {student.fullName ||
+                                                                "Unknown Student"}
+                                                        </div>
+
+                                                        <small className="text-muted">
+                                                            {student.email ||
+                                                                "—"}
+                                                        </small>
+                                                    </div>
+                                                </td>
+
+                                                <td>
+                                                    {student.department ||
+                                                        "—"}
+                                                </td>
+
+                                                <td>
+                                                    {student.enrollmentNo ||
+                                                        "—"}
+                                                </td>
+
+                                                <td>
+                                                    {record.attended ? (
+                                                        <span className="badge bg-success">
+                                                            <CheckCircle2
+                                                                size={13}
+                                                                className="me-1"
+                                                            />
+                                                            Present
+                                                        </span>
+                                                    ) : (
+                                                        <span className="badge bg-secondary">
+                                                            Absent
+                                                        </span>
+                                                    )}
+                                                </td>
+
+                                                <td>
+                                                    {record.checkedInAt
+                                                        ? new Date(
+                                                            record.checkedInAt
+                                                        ).toLocaleString()
+                                                        : "Not checked in"}
+                                                </td>
+
+                                                <td>
+                                                    {record.attended &&
+                                                    checkedInBy.fullName
+                                                        ? checkedInBy.fullName
+                                                        : "—"}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            </div>
         </div>
-
-      </div>
-
-    </div>
-  );
+    );
 };
 
 export default Attendance;
-
